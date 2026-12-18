@@ -13,15 +13,10 @@ use Pagerfanta\Adapter\AdapterInterface;
  */
 final class SubItemsAdapter implements AdapterInterface
 {
-    private BackendInterface $backend;
-
-    private LocationInterface $location;
-
-    public function __construct(BackendInterface $backend, LocationInterface $location)
-    {
-        $this->backend = $backend;
-        $this->location = $location;
-    }
+    public function __construct(
+        private BackendInterface $backend,
+        private LocationInterface $location,
+    ) {}
 
     public function getNbResults(): int
     {
@@ -29,12 +24,9 @@ final class SubItemsAdapter implements AdapterInterface
     }
 
     /**
-     * @param int $offset
-     * @param int $length
-     *
      * @return iterable<int, \Netgen\ContentBrowser\Item\ItemInterface>
      */
-    public function getSlice($offset, $length): iterable
+    public function getSlice(int $offset, int $length): iterable
     {
         return $this->backend->getSubItems($this->location, $offset, $length);
     }

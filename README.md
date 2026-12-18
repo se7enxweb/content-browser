@@ -2,23 +2,20 @@
 
 ## Installation instructions
 
-[INSTALL.md](INSTALL.md)
+### Use Composer
 
-## Running tests
+Run the following command to install Netgen Content Browser:
 
-Running tests requires that you have complete vendors installed, so run
-`composer install` before running the tests.
-
-You can run unit tests by calling `composer test` from the repo root:
-
-```
-$ composer test
+```bash
+composer require netgen/content-browser
 ```
 
-## Running API tests
+Symfony Flex will automatically enable the bundle and import the routes.
 
-You can run API tests by calling `composer test-api` from the repo root:
+### Install assets
 
-```
-$ composer test-api
+Run the following from your repo root to install Content Browser assets:
+
+```bash
+php bin/console assets:install --symlink --relative
 ```

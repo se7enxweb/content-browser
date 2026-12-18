@@ -10,48 +10,33 @@ use Netgen\ContentBrowser\Item\Serializer\ItemSerializerInterface;
 use Netgen\ContentBrowser\Pager\ItemSearchAdapter;
 use Netgen\ContentBrowser\Pager\PagerFactoryInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpFoundation\Response;
 
-use function trim;
+use function mb_trim;
 
 final class SearchItems extends AbstractController
 {
-    private BackendInterface $backend;
-
-    private ItemSerializerInterface $itemSerializer;
-
-    private PagerFactoryInterface $pagerFactory;
-
-    private int $defaultLimit;
-
     public function __construct(
-        BackendInterface $backend,
-        ItemSerializerInterface $itemSerializer,
-        PagerFactoryInterface $pagerFactory,
-        int $defaultLimit
-    ) {
-        $this->backend = $backend;
-        $this->itemSerializer = $itemSerializer;
-        $this->pagerFactory = $pagerFactory;
-        $this->defaultLimit = $defaultLimit;
-    }
+        private BackendInterface $backend,
+        private ItemSerializerInterface $itemSerializer,
+        private PagerFactoryInterface $pagerFactory,
+        private int $defaultLimit,
+    ) {}
 
     /**
      * Performs the search for values by using the specified text.
-     *
-     * @throws \Netgen\ContentBrowser\Exceptions\InvalidArgumentException If search text is empty
      */
-    public function __invoke(Request $request): Response
+    public function __invoke(Request $request): JsonResponse
     {
         $this->denyAccessUnlessGranted('IS_AUTHENTICATED_REMEMBERED');
 
-        $searchText = trim((string) ($request->query->get('searchText') ?? ''));
+        $searchText = mb_trim($request->query->getString('searchText'));
         if ($searchText === '') {
             return $this->json(['children' => [], 'children_count' => 0]);
         }
 
-        $sectionId = trim((string) ($request->query->get('sectionId') ?? ''));
+        $sectionId = mb_trim($request->query->getString('sectionId'));
         $section = $sectionId !== '' ?
             $this->backend->loadLocation($sectionId) :
             null;

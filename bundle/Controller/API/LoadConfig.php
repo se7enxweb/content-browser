@@ -8,42 +8,22 @@ use Netgen\ContentBrowser\Backend\BackendInterface;
 use Netgen\ContentBrowser\Config\Configuration;
 use Netgen\ContentBrowser\Item\Serializer\ItemSerializerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
-use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 final class LoadConfig extends AbstractController
 {
-    private BackendInterface $backend;
-
-    private Configuration $config;
-
-    private ItemSerializerInterface $itemSerializer;
-
-    /**
-     * @var \Symfony\Contracts\Translation\TranslatorInterface
-     *
-     * Deprecated: Add typehint when support for Symfony 3.4 ends
-     */
-    private $translator;
-
-    /**
-     * @param \Symfony\Contracts\Translation\TranslatorInterface $translator
-     */
     public function __construct(
-        BackendInterface $backend,
-        Configuration $config,
-        ItemSerializerInterface $itemSerializer,
-        $translator
-    ) {
-        $this->backend = $backend;
-        $this->config = $config;
-        $this->itemSerializer = $itemSerializer;
-        $this->translator = $translator;
-    }
+        private BackendInterface $backend,
+        private Configuration $config,
+        private ItemSerializerInterface $itemSerializer,
+        private TranslatorInterface $translator,
+    ) {}
 
     /**
      * Returns the configuration for content browser.
      */
-    public function __invoke(): Response
+    public function __invoke(): JsonResponse
     {
         $this->denyAccessUnlessGranted('IS_AUTHENTICATED_REMEMBERED');
 

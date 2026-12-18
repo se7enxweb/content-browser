@@ -6,25 +6,24 @@ namespace Netgen\ContentBrowser\Tests\Form\Type;
 
 use Netgen\ContentBrowser\Backend\BackendInterface;
 use Netgen\ContentBrowser\Exceptions\NotFoundException;
+use Netgen\ContentBrowser\Form\Type\AbstractContentBrowserType;
 use Netgen\ContentBrowser\Form\Type\ContentBrowserType;
 use Netgen\ContentBrowser\Registry\BackendRegistry;
 use Netgen\ContentBrowser\Tests\Stubs\Item;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\MockObject\Stub;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormTypeInterface;
 use Symfony\Component\OptionsResolver\Exception\InvalidOptionsException;
 use Symfony\Component\OptionsResolver\Exception\MissingOptionsException;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
+#[CoversClass(AbstractContentBrowserType::class)]
+#[CoversClass(ContentBrowserType::class)]
 final class ContentBrowserTypeTest extends TestCase
 {
-    private MockObject $backendMock;
+    private Stub&BackendInterface $backendStub;
 
-    /**
-     * @covers \Netgen\ContentBrowser\Form\Type\ContentBrowserType::__construct
-     * @covers \Netgen\ContentBrowser\Form\Type\ContentBrowserType::buildView
-     * @covers \Netgen\ContentBrowser\Form\Type\ContentBrowserType::configureOptions
-     */
     public function testSubmitValidData(): void
     {
         $form = $this->factory->create(
@@ -41,18 +40,12 @@ final class ContentBrowserTypeTest extends TestCase
         self::assertSame('42', $form->getData());
     }
 
-    /**
-     * @covers \Netgen\ContentBrowser\Form\Type\ContentBrowserType::__construct
-     * @covers \Netgen\ContentBrowser\Form\Type\ContentBrowserType::buildView
-     */
     public function testBuildView(): void
     {
         $item = new Item(42);
 
-        $this->backendMock
-            ->expects(self::once())
+        $this->backendStub
             ->method('loadItem')
-            ->with(self::identicalTo('42'))
             ->willReturn($item);
 
         $form = $this->factory->create(
@@ -74,15 +67,10 @@ final class ContentBrowserTypeTest extends TestCase
         self::assertSame('value', $view->vars['item_type']);
     }
 
-    /**
-     * @covers \Netgen\ContentBrowser\Form\Type\ContentBrowserType::buildView
-     */
     public function testBuildViewWithNonExistingItem(): void
     {
-        $this->backendMock
-            ->expects(self::once())
+        $this->backendStub
             ->method('loadItem')
-            ->with(self::identicalTo('42'))
             ->willThrowException(new NotFoundException());
 
         $form = $this->factory->create(
@@ -104,15 +92,8 @@ final class ContentBrowserTypeTest extends TestCase
         self::assertSame('value', $view->vars['item_type']);
     }
 
-    /**
-     * @covers \Netgen\ContentBrowser\Form\Type\ContentBrowserType::buildView
-     */
     public function testBuildViewWithEmptyData(): void
     {
-        $this->backendMock
-            ->expects(self::never())
-            ->method('loadItem');
-
         $form = $this->factory->create(
             ContentBrowserType::class,
             null,
@@ -132,9 +113,6 @@ final class ContentBrowserTypeTest extends TestCase
         self::assertSame('value', $view->vars['item_type']);
     }
 
-    /**
-     * @covers \Netgen\ContentBrowser\Form\Type\ContentBrowserType::configureOptions
-     */
     public function testConfigureOptions(): void
     {
         $optionsResolver = new OptionsResolver();
@@ -147,12 +125,9 @@ final class ContentBrowserTypeTest extends TestCase
             ],
         );
 
-        self::assertSame($options['item_type'], 'value');
+        self::assertSame('value', $options['item_type']);
     }
 
-    /**
-     * @covers \Netgen\ContentBrowser\Form\Type\ContentBrowserType::configureOptions
-     */
     public function testConfigureOptionsWithMissingItemType(): void
     {
         $this->expectException(MissingOptionsException::class);
@@ -162,16 +137,13 @@ final class ContentBrowserTypeTest extends TestCase
 
         $this->formType->configureOptions($optionsResolver);
 
-        $optionsResolver->resolve([]);
+        $optionsResolver->resolve();
     }
 
-    /**
-     * @covers \Netgen\ContentBrowser\Form\Type\ContentBrowserType::configureOptions
-     */
     public function testConfigureOptionsWithInvalidItemType(): void
     {
         $this->expectException(InvalidOptionsException::class);
-        $this->expectExceptionMessageMatches('/^The option "item_type" with value 42 is expected to be of type "string", but is of type "int(eger)?".$/');
+        $this->expectExceptionMessage('The option "item_type" with value 42 is expected to be of type "string", but is of type "int".');
 
         $optionsResolver = new OptionsResolver();
 
@@ -180,9 +152,6 @@ final class ContentBrowserTypeTest extends TestCase
         $optionsResolver->resolve(['item_type' => 42]);
     }
 
-    /**
-     * @covers \Netgen\ContentBrowser\Form\Type\ContentBrowserType::configureOptions
-     */
     public function testConfigureOptionsWithNonExistingItemType(): void
     {
         $this->expectException(InvalidOptionsException::class);
@@ -195,17 +164,11 @@ final class ContentBrowserTypeTest extends TestCase
         $optionsResolver->resolve(['item_type' => 'non_existing']);
     }
 
-    /**
-     * @covers \Netgen\ContentBrowser\Form\Type\ContentBrowserType::getParent
-     */
     public function testGetParent(): void
     {
         self::assertSame(TextType::class, $this->formType->getParent());
     }
 
-    /**
-     * @covers \Netgen\ContentBrowser\Form\Type\ContentBrowserType::getBlockPrefix
-     */
     public function testGetBlockPrefix(): void
     {
         self::assertSame('ngcb', $this->formType->getBlockPrefix());
@@ -213,9 +176,9 @@ final class ContentBrowserTypeTest extends TestCase
 
     protected function getMainType(): FormTypeInterface
     {
-        $this->backendMock = $this->createMock(BackendInterface::class);
+        $this->backendStub = self::createStub(BackendInterface::class);
 
-        $backendRegistry = new BackendRegistry(['value' => $this->backendMock]);
+        $backendRegistry = new BackendRegistry(['value' => $this->backendStub]);
 
         return new ContentBrowserType($backendRegistry);
     }

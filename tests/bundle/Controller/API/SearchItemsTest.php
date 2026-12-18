@@ -4,19 +4,18 @@ declare(strict_types=1);
 
 namespace Netgen\Bundle\ContentBrowserBundle\Tests\Controller\API;
 
+use Netgen\Bundle\ContentBrowserBundle\Controller\API\SearchItems;
 use Netgen\Bundle\ContentBrowserBundle\Tests\Controller\API\Stubs\Item;
 use Netgen\ContentBrowser\Backend\SearchResult;
+use PHPUnit\Framework\Attributes\CoversClass;
 use Symfony\Component\HttpFoundation\Response;
 
-final class SearchItemsTest extends JsonApiTestCase
+#[CoversClass(SearchItems::class)]
+final class SearchItemsTest extends ApiTestCase
 {
-    /**
-     * @covers \Netgen\Bundle\ContentBrowserBundle\Controller\API\SearchItems::__construct
-     * @covers \Netgen\Bundle\ContentBrowserBundle\Controller\API\SearchItems::__invoke
-     */
     public function testSearchItems(): void
     {
-        $this->backendMock
+        $this->backendStub
             ->method('searchItems')
             ->willReturn(
                 new SearchResult(
@@ -27,44 +26,32 @@ final class SearchItemsTest extends JsonApiTestCase
                 ),
             );
 
-        $this->backendMock
+        $this->backendStub
             ->method('searchItemsCount')
             ->willReturn(2);
 
-        $this->client->request('GET', '/cb/api/test/search?searchText=test');
-
-        $this->assertResponse(
-            $this->client->getResponse(),
-            'search/result',
-            Response::HTTP_OK,
-        );
+        $this->browser()
+            ->get('/cb/api/test/search?searchText=test')
+            ->assertJson()
+            ->assertStatus(Response::HTTP_OK)
+            ->assertJsonIs('search/result');
     }
 
-    /**
-     * @covers \Netgen\Bundle\ContentBrowserBundle\Controller\API\SearchItems::__invoke
-     */
     public function testSearchItemsWithEmptySearchText(): void
     {
-        $this->client->request('GET', '/cb/api/test/search?searchText=');
-
-        $this->assertResponse(
-            $this->client->getResponse(),
-            'search/empty_result',
-            Response::HTTP_OK,
-        );
+        $this->browser()
+            ->get('/cb/api/test/search?searchText=')
+            ->assertJson()
+            ->assertStatus(Response::HTTP_OK)
+            ->assertJsonIs('search/empty_result');
     }
 
-    /**
-     * @covers \Netgen\Bundle\ContentBrowserBundle\Controller\API\SearchItems::__invoke
-     */
     public function testSearchItemsWithMissingSearchText(): void
     {
-        $this->client->request('GET', '/cb/api/test/search');
-
-        $this->assertResponse(
-            $this->client->getResponse(),
-            'search/empty_result',
-            Response::HTTP_OK,
-        );
+        $this->browser()
+            ->get('/cb/api/test/search')
+            ->assertJson()
+            ->assertStatus(Response::HTTP_OK)
+            ->assertJsonIs('search/empty_result');
     }
 }

@@ -11,24 +11,18 @@ use function array_key_exists;
 final class Container implements ContainerInterface
 {
     /**
-     * @var array<string, object>
-     */
-    private array $entries;
-
-    /**
      * @param array<string, object> $entries
      */
-    public function __construct(array $entries = [])
-    {
-        $this->entries = $entries;
-    }
+    public function __construct(
+        private array $entries = [],
+    ) {}
 
-    public function get($id): object
+    public function get(string $id): object
     {
         return $this->entries[$id];
     }
 
-    public function has($id): bool
+    public function has(string $id): bool
     {
         return array_key_exists($id, $this->entries);
     }

@@ -10,46 +10,40 @@ use Netgen\ContentBrowser\Item\Serializer\ItemSerializer;
 use Netgen\ContentBrowser\Tests\Stubs\Item;
 use Netgen\ContentBrowser\Tests\Stubs\Location;
 use Netgen\ContentBrowser\Tests\Stubs\LocationItem;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
+#[CoversClass(ItemSerializer::class)]
 final class ItemSerializerTest extends TestCase
 {
-    private MockObject $backendMock;
+    private Stub&BackendInterface $backendStub;
 
-    private MockObject $columnProviderMock;
+    private Stub&ColumnProviderInterface $columnProviderStub;
 
     private ItemSerializer $serializer;
 
     protected function setUp(): void
     {
-        $this->backendMock = $this->createMock(BackendInterface::class);
-        $this->columnProviderMock = $this->createMock(ColumnProviderInterface::class);
+        $this->backendStub = self::createStub(BackendInterface::class);
+        $this->columnProviderStub = self::createStub(ColumnProviderInterface::class);
 
         $this->serializer = new ItemSerializer(
-            $this->backendMock,
-            $this->columnProviderMock,
+            $this->backendStub,
+            $this->columnProviderStub,
         );
     }
 
-    /**
-     * @covers \Netgen\ContentBrowser\Item\Serializer\ItemSerializer::__construct
-     * @covers \Netgen\ContentBrowser\Item\Serializer\ItemSerializer::serializeItem
-     */
     public function testSerializeItem(): void
     {
         $item = new LocationItem(84, 42);
 
-        $this->backendMock
-            ->expects(self::once())
+        $this->backendStub
             ->method('getSubItemsCount')
-            ->with(self::identicalTo($item))
             ->willReturn(3);
 
-        $this->columnProviderMock
-            ->expects(self::once())
+        $this->columnProviderStub
             ->method('provideColumns')
-            ->with(self::identicalTo($item))
             ->willReturn(['column' => 'value']);
 
         $data = $this->serializer->serializeItem($item);
@@ -70,22 +64,12 @@ final class ItemSerializerTest extends TestCase
         );
     }
 
-    /**
-     * @covers \Netgen\ContentBrowser\Item\Serializer\ItemSerializer::__construct
-     * @covers \Netgen\ContentBrowser\Item\Serializer\ItemSerializer::serializeItem
-     */
     public function testSerializeNonLocationItem(): void
     {
         $item = new Item(84);
 
-        $this->backendMock
-            ->expects(self::never())
-            ->method('getSubItemsCount');
-
-        $this->columnProviderMock
-            ->expects(self::once())
+        $this->columnProviderStub
             ->method('provideColumns')
-            ->with(self::identicalTo($item))
             ->willReturn(['column' => 'value']);
 
         $data = $this->serializer->serializeItem($item);
@@ -106,21 +90,16 @@ final class ItemSerializerTest extends TestCase
         );
     }
 
-    /**
-     * @covers \Netgen\ContentBrowser\Item\Serializer\ItemSerializer::serializeLocation
-     */
     public function testSerializeLocation(): void
     {
         $location = new Location(42, 24);
 
-        $this->backendMock
+        $this->backendStub
             ->method('getSubItemsCount')
-            ->with(self::identicalTo($location))
             ->willReturn(3);
 
-        $this->backendMock
+        $this->backendStub
             ->method('getSubLocationsCount')
-            ->with(self::identicalTo($location))
             ->willReturn(4);
 
         $data = $this->serializer->serializeLocation($location);

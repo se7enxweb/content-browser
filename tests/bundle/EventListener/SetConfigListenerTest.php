@@ -8,99 +8,92 @@ use Netgen\Bundle\ContentBrowserBundle\EventListener\SetConfigListener;
 use Netgen\Bundle\ContentBrowserBundle\EventListener\SetIsApiRequestListener;
 use Netgen\ContentBrowser\Config\Configuration;
 use Netgen\ContentBrowser\Exceptions\InvalidArgumentException;
-use Netgen\ContentBrowser\Exceptions\RuntimeException;
-use Netgen\ContentBrowser\Tests\Utils\BackwardsCompatibility\CreateEventTrait;
+use Netgen\ContentBrowser\Registry\ConfigRegistry;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
-use stdClass;
 use Symfony\Component\DependencyInjection\Container;
-use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
-use Symfony\Component\HttpKernel\Kernel;
-use Symfony\Component\HttpKernel\KernelEvents;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
+#[CoversClass(SetConfigListener::class)]
 final class SetConfigListenerTest extends TestCase
 {
-    use CreateEventTrait;
-
-    private Container $container;
-
-    private SetConfigListener $eventListener;
-
-    protected function setUp(): void
-    {
-        $this->container = new Container();
-
-        $this->eventListener = new SetConfigListener(
-            $this->container,
-            $this->createMock(EventDispatcherInterface::class),
-        );
-    }
-
-    /**
-     * @covers \Netgen\Bundle\ContentBrowserBundle\EventListener\SetConfigListener::__construct
-     * @covers \Netgen\Bundle\ContentBrowserBundle\EventListener\SetConfigListener::getSubscribedEvents
-     */
     public function testGetSubscribedEvents(): void
     {
+        $eventListener = new SetConfigListener(
+            new Container(),
+            new ConfigRegistry([]),
+            self::createStub(EventDispatcherInterface::class),
+        );
+
         self::assertSame(
-            [KernelEvents::REQUEST => ['onKernelRequest', 1]],
-            $this->eventListener::getSubscribedEvents(),
+            [RequestEvent::class => ['onKernelRequest', 1]],
+            $eventListener::getSubscribedEvents(),
         );
     }
 
-    /**
-     * @covers \Netgen\Bundle\ContentBrowserBundle\EventListener\SetConfigListener::loadConfig
-     * @covers \Netgen\Bundle\ContentBrowserBundle\EventListener\SetConfigListener::onKernelRequest
-     */
     public function testOnKernelRequest(): void
     {
-        $kernelMock = $this->createMock(HttpKernelInterface::class);
+        $kernelStub = self::createStub(HttpKernelInterface::class);
         $request = Request::create('/');
         $request->attributes->set(SetIsApiRequestListener::API_FLAG_NAME, true);
         $request->attributes->set('itemType', 'item_type');
 
-        $event = $this->createRequestEvent(
-            $kernelMock,
+        $event = new RequestEvent(
+            $kernelStub,
             $request,
-            HttpKernelInterface::MASTER_REQUEST,
+            HttpKernelInterface::MAIN_REQUEST,
         );
 
         $config = new Configuration('value', 'Value', []);
-        $this->container->set('netgen_content_browser.config.item_type', $config);
+        $configRegistry = new ConfigRegistry(['item_type' => $config]);
 
-        $this->eventListener->onKernelRequest($event);
+        $container = new Container();
 
-        self::assertTrue($this->container->has('netgen_content_browser.config'));
-        self::assertSame($config, $this->container->get('netgen_content_browser.config'));
+        $eventListener = new SetConfigListener(
+            $container,
+            $configRegistry,
+            self::createStub(EventDispatcherInterface::class),
+        );
+
+        $eventListener->onKernelRequest($event);
+
+        self::assertTrue($container->has('netgen_content_browser.config'));
+        self::assertSame($config, $container->get('netgen_content_browser.config'));
     }
 
-    /**
-     * @covers \Netgen\Bundle\ContentBrowserBundle\EventListener\SetConfigListener::loadConfig
-     * @covers \Netgen\Bundle\ContentBrowserBundle\EventListener\SetConfigListener::onKernelRequest
-     */
     public function testOnKernelRequestWithCustomParams(): void
     {
-        $kernelMock = $this->createMock(HttpKernelInterface::class);
+        $kernelStub = self::createStub(HttpKernelInterface::class);
 
         $request = Request::create('/');
         $request->attributes->set(SetIsApiRequestListener::API_FLAG_NAME, true);
         $request->attributes->set('itemType', 'item_type');
         $request->query->set('customParams', ['custom' => 'value', 'two' => 'override']);
 
-        $event = $this->createRequestEvent(
-            $kernelMock,
+        $event = new RequestEvent(
+            $kernelStub,
             $request,
-            HttpKernelInterface::MASTER_REQUEST,
+            HttpKernelInterface::MAIN_REQUEST,
         );
 
         $config = new Configuration('value', 'Value', []);
         $config->setParameter('one', 'default');
         $config->setParameter('two', 'default');
 
-        $this->container->set('netgen_content_browser.config.item_type', $config);
+        $configRegistry = new ConfigRegistry(['item_type' => $config]);
 
-        $this->eventListener->onKernelRequest($event);
+        $container = new Container();
+
+        $eventListener = new SetConfigListener(
+            $container,
+            $configRegistry,
+            self::createStub(EventDispatcherInterface::class),
+        );
+
+        $eventListener->onKernelRequest($event);
 
         self::assertTrue($config->hasParameter('one'));
         self::assertSame('default', $config->getParameter('one'));
@@ -111,151 +104,113 @@ final class SetConfigListenerTest extends TestCase
         self::assertTrue($config->hasParameter('custom'));
         self::assertSame('value', $config->getParameter('custom'));
 
-        self::assertTrue($this->container->has('netgen_content_browser.config'));
-        self::assertSame($config, $this->container->get('netgen_content_browser.config'));
+        self::assertTrue($container->has('netgen_content_browser.config'));
+        self::assertSame($config, $container->get('netgen_content_browser.config'));
     }
 
-    /**
-     * @covers \Netgen\Bundle\ContentBrowserBundle\EventListener\SetConfigListener::loadConfig
-     * @covers \Netgen\Bundle\ContentBrowserBundle\EventListener\SetConfigListener::onKernelRequest
-     */
-    public function testOnKernelRequestWithNonArrayCustomParams(): void
-    {
-        if (Kernel::VERSION_ID >= 50100) {
-            self::markTestSkipped('Test not needed on Symfony 5.1+');
-        }
-
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('Invalid custom parameters specification for "item_type" item type.');
-
-        $kernelMock = $this->createMock(HttpKernelInterface::class);
-
-        $request = Request::create('/');
-        $request->attributes->set(SetIsApiRequestListener::API_FLAG_NAME, true);
-        $request->attributes->set('itemType', 'item_type');
-        $request->query->set('customParams', 'custom');
-
-        $event = $this->createRequestEvent(
-            $kernelMock,
-            $request,
-            HttpKernelInterface::MASTER_REQUEST,
-        );
-
-        $this->container->set('netgen_content_browser.config.item_type', new Configuration('value', 'Value', []));
-
-        $this->eventListener->onKernelRequest($event);
-    }
-
-    /**
-     * @covers \Netgen\Bundle\ContentBrowserBundle\EventListener\SetConfigListener::loadConfig
-     * @covers \Netgen\Bundle\ContentBrowserBundle\EventListener\SetConfigListener::onKernelRequest
-     */
-    public function testOnKernelRequestThrowsInvalidArgumentExceptionWithInvalidConfigService(): void
-    {
-        $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('Configuration for "item_type" item type is invalid.');
-
-        $kernelMock = $this->createMock(HttpKernelInterface::class);
-        $request = Request::create('/');
-        $request->attributes->set(SetIsApiRequestListener::API_FLAG_NAME, true);
-        $request->attributes->set('itemType', 'item_type');
-
-        $event = $this->createRequestEvent(
-            $kernelMock,
-            $request,
-            HttpKernelInterface::MASTER_REQUEST,
-        );
-
-        $config = new stdClass();
-        $this->container->set('netgen_content_browser.config.item_type', $config);
-
-        $this->eventListener->onKernelRequest($event);
-    }
-
-    /**
-     * @covers \Netgen\Bundle\ContentBrowserBundle\EventListener\SetConfigListener::onKernelRequest
-     */
     public function testOnKernelRequestInSubRequest(): void
     {
-        $kernelMock = $this->createMock(HttpKernelInterface::class);
+        $kernelStub = self::createStub(HttpKernelInterface::class);
         $request = Request::create('/');
         $request->attributes->set(SetIsApiRequestListener::API_FLAG_NAME, true);
         $request->attributes->set('itemType', 'item_type');
 
-        $event = $this->createRequestEvent(
-            $kernelMock,
+        $event = new RequestEvent(
+            $kernelStub,
             $request,
             HttpKernelInterface::SUB_REQUEST,
         );
 
-        $this->eventListener->onKernelRequest($event);
+        $container = new Container();
 
-        self::assertFalse($this->container->has('netgen_content_browser.config'));
+        $eventListener = new SetConfigListener(
+            $container,
+            new ConfigRegistry([]),
+            self::createStub(EventDispatcherInterface::class),
+        );
+
+        $eventListener->onKernelRequest($event);
+
+        self::assertFalse($container->has('netgen_content_browser.config'));
     }
 
-    /**
-     * @covers \Netgen\Bundle\ContentBrowserBundle\EventListener\SetConfigListener::onKernelRequest
-     */
     public function testOnKernelRequestWithNoItemType(): void
     {
-        $kernelMock = $this->createMock(HttpKernelInterface::class);
+        $kernelStub = self::createStub(HttpKernelInterface::class);
         $request = Request::create('/');
         $request->attributes->set(SetIsApiRequestListener::API_FLAG_NAME, true);
 
-        $event = $this->createRequestEvent(
-            $kernelMock,
+        $event = new RequestEvent(
+            $kernelStub,
             $request,
-            HttpKernelInterface::MASTER_REQUEST,
+            HttpKernelInterface::MAIN_REQUEST,
         );
 
-        $this->eventListener->onKernelRequest($event);
+        $container = new Container();
 
-        self::assertFalse($this->container->has('netgen_content_browser.config'));
+        $eventListener = new SetConfigListener(
+            $container,
+            new ConfigRegistry([]),
+            self::createStub(EventDispatcherInterface::class),
+        );
+
+        $eventListener->onKernelRequest($event);
+
+        self::assertFalse($container->has('netgen_content_browser.config'));
     }
 
-    /**
-     * @covers \Netgen\Bundle\ContentBrowserBundle\EventListener\SetConfigListener::onKernelRequest
-     */
     public function testOnKernelRequestWithNoContentBrowserRequest(): void
     {
-        $kernelMock = $this->createMock(HttpKernelInterface::class);
+        $kernelStub = self::createStub(HttpKernelInterface::class);
         $request = Request::create('/');
         $request->attributes->set(SetIsApiRequestListener::API_FLAG_NAME, false);
 
-        $event = $this->createRequestEvent(
-            $kernelMock,
+        $event = new RequestEvent(
+            $kernelStub,
             $request,
-            HttpKernelInterface::MASTER_REQUEST,
+            HttpKernelInterface::MAIN_REQUEST,
         );
 
-        $this->eventListener->onKernelRequest($event);
+        $container = new Container();
 
-        self::assertFalse($this->container->has('netgen_content_browser.config'));
+        $eventListener = new SetConfigListener(
+            $container,
+            new ConfigRegistry([]),
+            self::createStub(EventDispatcherInterface::class),
+        );
+
+        $eventListener->onKernelRequest($event);
+
+        self::assertFalse($container->has('netgen_content_browser.config'));
     }
 
-    /**
-     * @covers \Netgen\Bundle\ContentBrowserBundle\EventListener\SetConfigListener::loadConfig
-     * @covers \Netgen\Bundle\ContentBrowserBundle\EventListener\SetConfigListener::onKernelRequest
-     */
     public function testOnKernelRequestWithInvalidItemTypeThrowsInvalidArgumentException(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('Configuration for "unknown" item type does not exist.');
+        $this->expectExceptionMessage('Configuration for item type "unknown" does not exist.');
 
-        $kernelMock = $this->createMock(HttpKernelInterface::class);
+        $kernelStub = self::createStub(HttpKernelInterface::class);
         $request = Request::create('/');
         $request->attributes->set(SetIsApiRequestListener::API_FLAG_NAME, true);
         $request->attributes->set('itemType', 'unknown');
 
-        $event = $this->createRequestEvent(
-            $kernelMock,
+        $event = new RequestEvent(
+            $kernelStub,
             $request,
-            HttpKernelInterface::MASTER_REQUEST,
+            HttpKernelInterface::MAIN_REQUEST,
         );
 
         $config = new Configuration('value', 'Value', []);
-        $this->container->set('netgen_content_browser.config.item_type', $config);
+        $configRegistry = new ConfigRegistry(['item_type' => $config]);
 
-        $this->eventListener->onKernelRequest($event);
+        $container = new Container();
+
+        $eventListener = new SetConfigListener(
+            $container,
+            $configRegistry,
+            self::createStub(EventDispatcherInterface::class),
+        );
+
+        $eventListener->onKernelRequest($event);
     }
 }

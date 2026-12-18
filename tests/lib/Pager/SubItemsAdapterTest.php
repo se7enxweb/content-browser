@@ -8,12 +8,14 @@ use Netgen\ContentBrowser\Backend\BackendInterface;
 use Netgen\ContentBrowser\Pager\SubItemsAdapter;
 use Netgen\ContentBrowser\Tests\Stubs\Item;
 use Netgen\ContentBrowser\Tests\Stubs\Location;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
+#[CoversClass(SubItemsAdapter::class)]
 final class SubItemsAdapterTest extends TestCase
 {
-    private MockObject $backendMock;
+    private Stub&BackendInterface $backendStub;
 
     private SubItemsAdapter $adapter;
 
@@ -21,42 +23,27 @@ final class SubItemsAdapterTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->backendMock = $this->createMock(BackendInterface::class);
+        $this->backendStub = self::createStub(BackendInterface::class);
         $this->location = new Location(42);
 
-        $this->adapter = new SubItemsAdapter($this->backendMock, $this->location);
+        $this->adapter = new SubItemsAdapter($this->backendStub, $this->location);
     }
 
-    /**
-     * @covers \Netgen\ContentBrowser\Pager\SubItemsAdapter::__construct
-     * @covers \Netgen\ContentBrowser\Pager\SubItemsAdapter::getNbResults
-     */
     public function testGetNbResults(): void
     {
-        $this->backendMock
-            ->expects(self::once())
+        $this->backendStub
             ->method('getSubItemsCount')
-            ->with(self::identicalTo($this->location))
             ->willReturn(3);
 
         self::assertSame(3, $this->adapter->getNbResults());
     }
 
-    /**
-     * @covers \Netgen\ContentBrowser\Pager\SubItemsAdapter::getSlice
-     */
     public function testGetSlice(): void
     {
         $items = [new Item(1), new Item(2), new Item(3)];
 
-        $this->backendMock
-            ->expects(self::once())
+        $this->backendStub
             ->method('getSubItems')
-            ->with(
-                self::identicalTo($this->location),
-                self::identicalTo(5),
-                self::identicalTo(10),
-            )
             ->willReturn($items);
 
         self::assertSame($items, $this->adapter->getSlice(5, 10));

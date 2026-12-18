@@ -4,38 +4,33 @@ declare(strict_types=1);
 
 namespace Netgen\Bundle\ContentBrowserBundle\EventListener;
 
-use Netgen\ContentBrowser\Utils\BackwardsCompatibility\MainRequestEventTrait;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
-use Symfony\Component\HttpKernel\KernelEvents;
+use Symfony\Component\HttpKernel\Event\RequestEvent;
 
 use function str_starts_with;
 
 final class SetIsApiRequestListener implements EventSubscriberInterface
 {
-    use MainRequestEventTrait;
+    public const string API_FLAG_NAME = 'ngcb_is_api_request';
 
-    public const API_FLAG_NAME = 'ngcb_is_api_request';
-
-    private const API_ROUTE_PREFIX = 'ngcb_api_';
+    private const string API_ROUTE_PREFIX = 'ngcb_api_';
 
     public static function getSubscribedEvents(): array
     {
-        return [KernelEvents::REQUEST => ['onKernelRequest', 30]];
+        return [RequestEvent::class => ['onKernelRequest', 30]];
     }
 
     /**
      * Sets the self::API_FLAG_NAME flag if this is a REST API request.
-     *
-     * @param \Symfony\Component\HttpKernel\Event\RequestEvent $event
      */
-    public function onKernelRequest($event): void
+    public function onKernelRequest(RequestEvent $event): void
     {
-        if (!$this->isMainRequest($event)) {
+        if (!$event->isMainRequest()) {
             return;
         }
 
         $request = $event->getRequest();
-        $currentRoute = $request->attributes->get('_route', '');
+        $currentRoute = $request->attributes->getString('_route');
         if (!str_starts_with($currentRoute, self::API_ROUTE_PREFIX)) {
             return;
         }

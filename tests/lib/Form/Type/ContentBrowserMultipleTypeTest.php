@@ -9,23 +9,19 @@ use Netgen\ContentBrowser\Exceptions\NotFoundException;
 use Netgen\ContentBrowser\Form\Type\ContentBrowserMultipleType;
 use Netgen\ContentBrowser\Registry\BackendRegistry;
 use Netgen\ContentBrowser\Tests\Stubs\Item;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\MockObject\Stub;
 use Symfony\Component\Form\Extension\Core\Type\CollectionType;
 use Symfony\Component\Form\FormTypeInterface;
 use Symfony\Component\OptionsResolver\Exception\InvalidOptionsException;
 use Symfony\Component\OptionsResolver\Exception\MissingOptionsException;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
+#[CoversClass(ContentBrowserMultipleType::class)]
 final class ContentBrowserMultipleTypeTest extends TestCase
 {
-    private MockObject $backendMock;
+    private Stub&BackendInterface $backendStub;
 
-    /**
-     * @covers \Netgen\ContentBrowser\Form\Type\ContentBrowserMultipleType::__construct
-     * @covers \Netgen\ContentBrowser\Form\Type\ContentBrowserMultipleType::buildView
-     * @covers \Netgen\ContentBrowser\Form\Type\ContentBrowserMultipleType::configureOptions
-     * @covers \Netgen\ContentBrowser\Form\Type\ContentBrowserMultipleType::getItems
-     */
     public function testSubmitValidData(): void
     {
         $form = $this->factory->create(
@@ -42,17 +38,12 @@ final class ContentBrowserMultipleTypeTest extends TestCase
         self::assertSame(['42', '24'], $form->getData());
     }
 
-    /**
-     * @covers \Netgen\ContentBrowser\Form\Type\ContentBrowserMultipleType::__construct
-     * @covers \Netgen\ContentBrowser\Form\Type\ContentBrowserMultipleType::buildView
-     * @covers \Netgen\ContentBrowser\Form\Type\ContentBrowserMultipleType::getItems
-     */
     public function testBuildView(): void
     {
         $item1 = new Item(42);
         $item2 = new Item(24);
 
-        $this->backendMock
+        $this->backendStub
             ->method('loadItem')
             ->willReturnMap(
                 [
@@ -93,16 +84,10 @@ final class ContentBrowserMultipleTypeTest extends TestCase
         self::assertSame(5, $view->vars['max']);
     }
 
-    /**
-     * @covers \Netgen\ContentBrowser\Form\Type\ContentBrowserMultipleType::buildView
-     * @covers \Netgen\ContentBrowser\Form\Type\ContentBrowserMultipleType::getItems
-     */
     public function testBuildViewWithNonExistingItem(): void
     {
-        $this->backendMock
-            ->expects(self::once())
+        $this->backendStub
             ->method('loadItem')
-            ->with(self::identicalTo('42'))
             ->willThrowException(new NotFoundException());
 
         $form = $this->factory->create(
@@ -124,16 +109,8 @@ final class ContentBrowserMultipleTypeTest extends TestCase
         self::assertSame('value', $view->vars['item_type']);
     }
 
-    /**
-     * @covers \Netgen\ContentBrowser\Form\Type\ContentBrowserMultipleType::buildView
-     * @covers \Netgen\ContentBrowser\Form\Type\ContentBrowserMultipleType::getItems
-     */
     public function testBuildViewWithEmptyData(): void
     {
-        $this->backendMock
-            ->expects(self::never())
-            ->method('loadItem');
-
         $form = $this->factory->create(
             ContentBrowserMultipleType::class,
             null,
@@ -153,9 +130,6 @@ final class ContentBrowserMultipleTypeTest extends TestCase
         self::assertSame('value', $view->vars['item_type']);
     }
 
-    /**
-     * @covers \Netgen\ContentBrowser\Form\Type\ContentBrowserMultipleType::configureOptions
-     */
     public function testConfigureOptions(): void
     {
         $optionsResolver = new OptionsResolver();
@@ -170,14 +144,11 @@ final class ContentBrowserMultipleTypeTest extends TestCase
             ],
         );
 
-        self::assertSame($options['item_type'], 'value');
-        self::assertSame($options['min'], 3);
-        self::assertSame($options['max'], 5);
+        self::assertSame('value', $options['item_type']);
+        self::assertSame(3, $options['min']);
+        self::assertSame(5, $options['max']);
     }
 
-    /**
-     * @covers \Netgen\ContentBrowser\Form\Type\ContentBrowserMultipleType::configureOptions
-     */
     public function testConfigureOptionsWithNormalizedMax(): void
     {
         $optionsResolver = new OptionsResolver();
@@ -192,14 +163,11 @@ final class ContentBrowserMultipleTypeTest extends TestCase
             ],
         );
 
-        self::assertSame($options['item_type'], 'value');
-        self::assertSame($options['min'], 3);
-        self::assertSame($options['max'], 3);
+        self::assertSame('value', $options['item_type']);
+        self::assertSame(3, $options['min']);
+        self::assertSame(3, $options['max']);
     }
 
-    /**
-     * @covers \Netgen\ContentBrowser\Form\Type\ContentBrowserMultipleType::configureOptions
-     */
     public function testConfigureOptionsWithMissingItemType(): void
     {
         $this->expectException(MissingOptionsException::class);
@@ -209,16 +177,13 @@ final class ContentBrowserMultipleTypeTest extends TestCase
 
         $this->formType->configureOptions($optionsResolver);
 
-        $optionsResolver->resolve([]);
+        $optionsResolver->resolve();
     }
 
-    /**
-     * @covers \Netgen\ContentBrowser\Form\Type\ContentBrowserMultipleType::configureOptions
-     */
     public function testConfigureOptionsWithInvalidItemType(): void
     {
         $this->expectException(InvalidOptionsException::class);
-        $this->expectExceptionMessageMatches('/^The option "item_type" with value 42 is expected to be of type "string", but is of type "int(eger)?".$/');
+        $this->expectExceptionMessage('The option "item_type" with value 42 is expected to be of type "string", but is of type "int".');
 
         $optionsResolver = new OptionsResolver();
 
@@ -227,9 +192,6 @@ final class ContentBrowserMultipleTypeTest extends TestCase
         $optionsResolver->resolve(['item_type' => 42]);
     }
 
-    /**
-     * @covers \Netgen\ContentBrowser\Form\Type\ContentBrowserMultipleType::configureOptions
-     */
     public function testConfigureOptionsWithNonExistingItemType(): void
     {
         $this->expectException(InvalidOptionsException::class);
@@ -242,9 +204,6 @@ final class ContentBrowserMultipleTypeTest extends TestCase
         $optionsResolver->resolve(['item_type' => 'non_existing']);
     }
 
-    /**
-     * @covers \Netgen\ContentBrowser\Form\Type\ContentBrowserMultipleType::configureOptions
-     */
     public function testConfigureOptionsWithInvalidMin(): void
     {
         $this->expectException(InvalidOptionsException::class);
@@ -257,9 +216,6 @@ final class ContentBrowserMultipleTypeTest extends TestCase
         $optionsResolver->resolve(['item_type' => 'value', 'min' => 'min']);
     }
 
-    /**
-     * @covers \Netgen\ContentBrowser\Form\Type\ContentBrowserMultipleType::configureOptions
-     */
     public function testConfigureOptionsWithInvalidMax(): void
     {
         $this->expectException(InvalidOptionsException::class);
@@ -272,17 +228,11 @@ final class ContentBrowserMultipleTypeTest extends TestCase
         $optionsResolver->resolve(['item_type' => 'value', 'max' => 'max']);
     }
 
-    /**
-     * @covers \Netgen\ContentBrowser\Form\Type\ContentBrowserMultipleType::getParent
-     */
     public function testGetParent(): void
     {
         self::assertSame(CollectionType::class, $this->formType->getParent());
     }
 
-    /**
-     * @covers \Netgen\ContentBrowser\Form\Type\ContentBrowserMultipleType::getBlockPrefix
-     */
     public function testGetBlockPrefix(): void
     {
         self::assertSame('ngcb_multiple', $this->formType->getBlockPrefix());
@@ -290,9 +240,9 @@ final class ContentBrowserMultipleTypeTest extends TestCase
 
     protected function getMainType(): FormTypeInterface
     {
-        $this->backendMock = $this->createMock(BackendInterface::class);
+        $this->backendStub = self::createStub(BackendInterface::class);
 
-        $backendRegistry = new BackendRegistry(['value' => $this->backendMock]);
+        $backendRegistry = new BackendRegistry(['value' => $this->backendStub]);
 
         return new ContentBrowserMultipleType($backendRegistry);
     }

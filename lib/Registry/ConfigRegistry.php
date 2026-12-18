@@ -14,27 +14,24 @@ use Netgen\ContentBrowser\Exceptions\RuntimeException;
 use Traversable;
 
 use function array_filter;
+use function array_key_exists;
 use function count;
 use function sprintf;
 
 /**
- * @implements \IteratorAggregate<string, \Netgen\ContentBrowser\Config\Configuration>
  * @implements \ArrayAccess<string, \Netgen\ContentBrowser\Config\Configuration>
+ * @implements \IteratorAggregate<string, \Netgen\ContentBrowser\Config\Configuration>
  */
-final class ConfigRegistry implements IteratorAggregate, Countable, ArrayAccess
+final class ConfigRegistry implements ArrayAccess, Countable, IteratorAggregate
 {
-    /**
-     * @var array<string, \Netgen\ContentBrowser\Config\Configuration>
-     */
-    private array $configs;
-
     /**
      * @param array<string, \Netgen\ContentBrowser\Config\Configuration> $configs
      */
-    public function __construct(array $configs)
-    {
+    public function __construct(
+        private array $configs,
+    ) {
         $this->configs = array_filter(
-            $configs,
+            $this->configs,
             static fn (Configuration $config): bool => true,
         );
     }
@@ -44,7 +41,7 @@ final class ConfigRegistry implements IteratorAggregate, Countable, ArrayAccess
      */
     public function hasConfig(string $itemType): bool
     {
-        return isset($this->configs[$itemType]);
+        return array_key_exists($itemType, $this->configs);
     }
 
     /**
@@ -83,35 +80,22 @@ final class ConfigRegistry implements IteratorAggregate, Countable, ArrayAccess
         return count($this->configs);
     }
 
-    /**
-     * @param mixed $offset
-     */
-    public function offsetExists($offset): bool
+    public function offsetExists(mixed $offset): bool
     {
         return $this->hasConfig($offset);
     }
 
-    /**
-     * @param mixed $offset
-     */
-    public function offsetGet($offset): Configuration
+    public function offsetGet(mixed $offset): Configuration
     {
         return $this->getConfig($offset);
     }
 
-    /**
-     * @param mixed $offset
-     * @param mixed $value
-     */
-    public function offsetSet($offset, $value): void
+    public function offsetSet(mixed $offset, mixed $value): never
     {
         throw new RuntimeException('Method call not supported.');
     }
 
-    /**
-     * @param mixed $offset
-     */
-    public function offsetUnset($offset): void
+    public function offsetUnset(mixed $offset): never
     {
         throw new RuntimeException('Method call not supported.');
     }

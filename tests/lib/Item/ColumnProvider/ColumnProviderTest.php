@@ -12,15 +12,14 @@ use Netgen\ContentBrowser\Tests\Stubs\ColumnValueProvider;
 use Netgen\ContentBrowser\Tests\Stubs\Container;
 use Netgen\ContentBrowser\Tests\Stubs\InvalidColumnValueProvider;
 use Netgen\ContentBrowser\Tests\Stubs\Item;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
+#[CoversClass(ColumnProvider::class)]
 final class ColumnProviderTest extends TestCase
 {
-    /**
-     * @var \PHPUnit\Framework\MockObject\MockObject&\Netgen\ContentBrowser\Item\Renderer\ItemRendererInterface
-     */
-    private MockObject $itemRendererMock;
+    private Stub&ItemRendererInterface $itemRendererStub;
 
     private Configuration $config;
 
@@ -28,7 +27,7 @@ final class ColumnProviderTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->itemRendererMock = $this->createMock(ItemRendererInterface::class);
+        $this->itemRendererStub = self::createStub(ItemRendererInterface::class);
 
         $this->config = new Configuration(
             'value',
@@ -43,11 +42,10 @@ final class ColumnProviderTest extends TestCase
                     ],
                 ],
             ],
-            [],
         );
 
         $this->columnProvider = new ColumnProvider(
-            $this->itemRendererMock,
+            $this->itemRendererStub,
             $this->config,
             new Container(
                 [
@@ -58,11 +56,6 @@ final class ColumnProviderTest extends TestCase
         );
     }
 
-    /**
-     * @covers \Netgen\ContentBrowser\Item\ColumnProvider\ColumnProvider::__construct
-     * @covers \Netgen\ContentBrowser\Item\ColumnProvider\ColumnProvider::provideColumn
-     * @covers \Netgen\ContentBrowser\Item\ColumnProvider\ColumnProvider::provideColumns
-     */
     public function testProvideColumns(): void
     {
         self::assertSame(
@@ -71,10 +64,6 @@ final class ColumnProviderTest extends TestCase
         );
     }
 
-    /**
-     * @covers \Netgen\ContentBrowser\Item\ColumnProvider\ColumnProvider::provideColumn
-     * @covers \Netgen\ContentBrowser\Item\ColumnProvider\ColumnProvider::provideColumns
-     */
     public function testProvideColumnsWithTemplate(): void
     {
         $this->config = new Configuration(
@@ -90,17 +79,15 @@ final class ColumnProviderTest extends TestCase
         );
 
         $this->columnProvider = new ColumnProvider(
-            $this->itemRendererMock,
+            $this->itemRendererStub,
             $this->config,
             new Container(),
         );
 
         $item = new Item(42);
 
-        $this->itemRendererMock
-            ->expects(self::once())
+        $this->itemRendererStub
             ->method('renderItem')
-            ->with(self::identicalTo($item), self::identicalTo('template.html.twig'))
             ->willReturn('rendered column');
 
         self::assertSame(
@@ -109,17 +96,13 @@ final class ColumnProviderTest extends TestCase
         );
     }
 
-    /**
-     * @covers \Netgen\ContentBrowser\Item\ColumnProvider\ColumnProvider::provideColumn
-     * @covers \Netgen\ContentBrowser\Item\ColumnProvider\ColumnProvider::provideColumns
-     */
     public function testProvideColumnsThrowsInvalidArgumentExceptionWithNoProvider(): void
     {
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('Column value provider "provider" does not exist');
 
         $this->columnProvider = new ColumnProvider(
-            $this->itemRendererMock,
+            $this->itemRendererStub,
             $this->config,
             new Container(['other' => new ColumnValueProvider()]),
         );

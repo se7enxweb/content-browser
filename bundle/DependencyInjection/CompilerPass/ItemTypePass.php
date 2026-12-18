@@ -11,17 +11,14 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Reference;
 
 use function is_string;
-use function method_exists;
 use function preg_match;
 use function sprintf;
 
 final class ItemTypePass implements CompilerPassInterface
 {
-    use DefinitionClassTrait;
+    private const string BACKEND_REGISTRY_SERVICE = 'netgen_content_browser.registry.backend';
 
-    private const BACKEND_REGISTRY_SERVICE = 'netgen_content_browser.registry.backend';
-    private const CONFIG_REGISTRY_SERVICE = 'netgen_content_browser.registry.config';
-    private const BACKEND_TAG_NAME = 'netgen_content_browser.backend';
+    private const string CONFIG_REGISTRY_SERVICE = 'netgen_content_browser.registry.config';
 
     public function process(ContainerBuilder $container): void
     {
@@ -35,7 +32,7 @@ final class ItemTypePass implements CompilerPassInterface
         $backendRegistry = $container->findDefinition(self::BACKEND_REGISTRY_SERVICE);
         $configRegistry = $container->findDefinition(self::CONFIG_REGISTRY_SERVICE);
 
-        $backendServices = $container->findTaggedServiceIds(self::BACKEND_TAG_NAME);
+        $backendServices = $container->findTaggedServiceIds('netgen_content_browser.backend');
 
         $backends = [];
         $configs = [];
@@ -44,7 +41,7 @@ final class ItemTypePass implements CompilerPassInterface
         $itemTypesConfig = $container->getParameter('netgen_content_browser.item_types');
 
         foreach ($itemTypesConfig as $itemType => $itemTypeConfig) {
-            if (preg_match('/^[A-Za-z]([A-Za-z0-9_])*$/', $itemType) !== 1) {
+            if (preg_match('/^[A-Za-z]\w*$/', $itemType) !== 1) {
                 throw new RuntimeException(
                     sprintf(
                         'Item type must begin with a letter and be followed by any combination of letters, digits and underscore, "%s" given.',
@@ -54,24 +51,19 @@ final class ItemTypePass implements CompilerPassInterface
             }
 
             $itemTypeName = $itemTypeConfig['name'];
-            $parameters = $itemTypeConfig['parameters'];
-            unset($itemTypeConfig['name'], $itemTypeConfig['parameters']);
+            unset($itemTypeConfig['name']);
 
             $configServiceName = sprintf('netgen_content_browser.config.%s', $itemType);
 
             $container
                 ->register($configServiceName, Configuration::class)
-                ->setPublic(true)
                 ->addArgument($itemType)
                 ->addArgument($itemTypeName)
-                ->addArgument($itemTypeConfig)
-                ->addArgument($parameters);
+                ->addArgument($itemTypeConfig);
 
             $foundBackend = null;
 
             foreach ($backendServices as $backend => $tags) {
-                $backendClass = $this->getDefinitionClass($container, $backend);
-
                 foreach ($tags as $tag) {
                     if (($tag['item_type'] ?? '') === $itemType) {
                         $foundBackend = $backend;
@@ -79,21 +71,14 @@ final class ItemTypePass implements CompilerPassInterface
                         break 2;
                     }
                 }
-
-                if (($backendClass::$defaultItemType ?? '') === $itemType) {
-                    $foundBackend = $backend;
-
-                    break;
-                }
             }
 
             if (!is_string($foundBackend)) {
                 throw new RuntimeException(
                     sprintf(
-                        'No backend registered for "%s" item type. Make sure that either "%s" attribute exists in the tag or a "%s" static property exists in the class.',
+                        'No backend registered for "%s" item type. Make sure that "%s" attribute exists in the tag or your backend uses AsBackend attribute.',
                         $itemType,
                         'item_type',
-                        '$defaultItemType',
                     ),
                 );
             }
@@ -101,15 +86,11 @@ final class ItemTypePass implements CompilerPassInterface
             $backends[$itemType] = new Reference($foundBackend);
             $configs[$itemType] = new Reference($configServiceName);
 
-            // The check is deprecated and serves to support Symfony 3.4 where
-            // this method is missing
-            if (method_exists($container, 'registerAliasForArgument')) {
-                $container->registerAliasForArgument(
-                    $configServiceName,
-                    Configuration::class,
-                    $itemType . 'Config',
-                );
-            }
+            $container->registerAliasForArgument(
+                $configServiceName,
+                Configuration::class,
+                $itemType . 'Config',
+            );
         }
 
         $backendRegistry->replaceArgument(0, $backends);

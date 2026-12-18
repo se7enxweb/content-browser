@@ -8,20 +8,16 @@ interface LocationInterface
 {
     /**
      * Returns the location ID.
-     *
-     * @return int|string
      */
-    public function getLocationId();
+    public int|string $locationId { get; }
 
     /**
      * Returns the name.
      */
-    public function getName(): string;
+    public string $name { get; }
 
     /**
      * Returns the parent ID. Parent ID is null if location has no parent.
-     *
-     * @return int|string|null
      */
-    public function getParentId();
+    public int|string|null $parentId { get; }
 }

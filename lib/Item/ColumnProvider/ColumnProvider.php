@@ -10,43 +10,29 @@ use Netgen\ContentBrowser\Item\ItemInterface;
 use Netgen\ContentBrowser\Item\Renderer\ItemRendererInterface;
 use Psr\Container\ContainerInterface;
 
+use function array_map;
 use function sprintf;
 
 final class ColumnProvider implements ColumnProviderInterface
 {
-    private ItemRendererInterface $itemRenderer;
-
-    private Configuration $config;
-
-    private ContainerInterface $columnValueProviders;
-
     public function __construct(
-        ItemRendererInterface $itemRenderer,
-        Configuration $config,
-        ContainerInterface $columnValueProviders
-    ) {
-        $this->itemRenderer = $itemRenderer;
-        $this->config = $config;
-        $this->columnValueProviders = $columnValueProviders;
-    }
+        private ItemRendererInterface $itemRenderer,
+        private Configuration $config,
+        private ContainerInterface $columnValueProviders,
+    ) {}
 
     public function provideColumns(ItemInterface $item): array
     {
-        $columns = [];
-
-        foreach ($this->config->getColumns() as $columnIdentifier => $columnConfig) {
-            $columns[$columnIdentifier] = $this->provideColumn($item, $columnConfig);
-        }
-
-        return $columns;
+        return array_map(
+            fn (array $columnConfig): string => $this->provideColumn($item, $columnConfig),
+            $this->config->getColumns(),
+        );
     }
 
     /**
      * Provides the column with specified identifier for selected item.
      *
      * @param mixed[] $columnConfig
-     *
-     * @throws \Netgen\ContentBrowser\Exceptions\InvalidArgumentException If value provider for the column does not exist
      */
     private function provideColumn(ItemInterface $item, array $columnConfig): string
     {

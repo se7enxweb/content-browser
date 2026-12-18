@@ -14,27 +14,24 @@ use Netgen\ContentBrowser\Exceptions\RuntimeException;
 use Traversable;
 
 use function array_filter;
+use function array_key_exists;
 use function count;
 use function sprintf;
 
 /**
- * @implements \IteratorAggregate<string, \Netgen\ContentBrowser\Backend\BackendInterface>
  * @implements \ArrayAccess<string, \Netgen\ContentBrowser\Backend\BackendInterface>
+ * @implements \IteratorAggregate<string, \Netgen\ContentBrowser\Backend\BackendInterface>
  */
-final class BackendRegistry implements IteratorAggregate, Countable, ArrayAccess
+final class BackendRegistry implements ArrayAccess, Countable, IteratorAggregate
 {
-    /**
-     * @var array<string, \Netgen\ContentBrowser\Backend\BackendInterface>
-     */
-    private array $backends;
-
     /**
      * @param array<string, \Netgen\ContentBrowser\Backend\BackendInterface> $backends
      */
-    public function __construct(array $backends)
-    {
+    public function __construct(
+        private array $backends,
+    ) {
         $this->backends = array_filter(
-            $backends,
+            $this->backends,
             static fn (BackendInterface $backend): bool => true,
         );
     }
@@ -44,7 +41,7 @@ final class BackendRegistry implements IteratorAggregate, Countable, ArrayAccess
      */
     public function hasBackend(string $itemType): bool
     {
-        return isset($this->backends[$itemType]);
+        return array_key_exists($itemType, $this->backends);
     }
 
     /**
@@ -83,35 +80,22 @@ final class BackendRegistry implements IteratorAggregate, Countable, ArrayAccess
         return count($this->backends);
     }
 
-    /**
-     * @param mixed $offset
-     */
-    public function offsetExists($offset): bool
+    public function offsetExists(mixed $offset): bool
     {
         return $this->hasBackend($offset);
     }
 
-    /**
-     * @param mixed $offset
-     */
-    public function offsetGet($offset): BackendInterface
+    public function offsetGet(mixed $offset): BackendInterface
     {
         return $this->getBackend($offset);
     }
 
-    /**
-     * @param mixed $offset
-     * @param mixed $value
-     */
-    public function offsetSet($offset, $value): void
+    public function offsetSet(mixed $offset, mixed $value): never
     {
         throw new RuntimeException('Method call not supported.');
     }
 
-    /**
-     * @param mixed $offset
-     */
-    public function offsetUnset($offset): void
+    public function offsetUnset(mixed $offset): never
     {
         throw new RuntimeException('Method call not supported.');
     }

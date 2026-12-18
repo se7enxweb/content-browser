@@ -4,20 +4,20 @@ declare(strict_types=1);
 
 namespace Netgen\Bundle\ContentBrowserBundle\DependencyInjection;
 
-use Netgen\ContentBrowser\Utils\BackwardsCompatibility\TreeBuilder;
+use Symfony\Component\Config\Definition\Builder\TreeBuilder;
 use Symfony\Component\Config\Definition\ConfigurationInterface;
 use Symfony\Component\DependencyInjection\Extension\ExtensionInterface;
 use Symfony\Component\Form\Exception\InvalidConfigurationException;
 
 final class Configuration implements ConfigurationInterface
 {
-    private ExtensionInterface $extension;
+    public function __construct(
+        private ExtensionInterface $extension,
+    ) {}
 
-    public function __construct(ExtensionInterface $extension)
-    {
-        $this->extension = $extension;
-    }
-
+    /**
+     * @return \Symfony\Component\Config\Definition\Builder\TreeBuilder<'array'>
+     */
     public function getConfigTreeBuilder(): TreeBuilder
     {
         $treeBuilder = new TreeBuilder($this->extension->getAlias());
@@ -28,7 +28,7 @@ final class Configuration implements ConfigurationInterface
             ->useAttributeAsKey('identifier')
             ->arrayPrototype()
                 ->children()
-                    ->scalarNode('name')
+                    ->stringNode('name')
                         ->isRequired()
                         ->cannotBeEmpty()
                     ->end()
@@ -41,13 +41,6 @@ final class Configuration implements ConfigurationInterface
                         ->treatNullLike(0)
                         ->defaultValue(0)
                         ->min(0)
-                    ->end()
-                    ->arrayNode('parameters')
-                        ->defaultValue([])
-                        ->requiresAtLeastOneElement()
-                        ->useAttributeAsKey('parameter')
-                        ->variablePrototype()
-                        ->end()
                     ->end()
                     ->arrayNode('tree')
                         ->addDefaultsIfNotSet()
@@ -72,7 +65,7 @@ final class Configuration implements ConfigurationInterface
                         ->isRequired()
                         ->canBeDisabled()
                         ->children()
-                            ->scalarNode('template')
+                            ->stringNode('template')
                                 ->cannotBeEmpty()
                             ->end()
                         ->end()
@@ -96,27 +89,23 @@ final class Configuration implements ConfigurationInterface
                                     static function (array $v): array {
                                         $exception = new InvalidConfigurationException('Column specification needs to have either "template" or "value_provider" keys');
 
-                                        if (isset($v['template'], $v['value_provider'])) {
-                                            throw $exception;
-                                        }
-
-                                        if (!isset($v['template']) && !isset($v['value_provider'])) {
-                                            throw $exception;
-                                        }
-
-                                        return $v;
+                                        return match (true) {
+                                            isset($v['template'], $v['value_provider']),
+                                            !isset($v['template']) && !isset($v['value_provider']) => throw $exception,
+                                            default => $v,
+                                        };
                                     },
                                 )
                             ->end()
                             ->children()
-                                ->scalarNode('name')
+                                ->stringNode('name')
                                     ->isRequired()
                                     ->cannotBeEmpty()
                                 ->end()
-                                ->scalarNode('template')
+                                ->stringNode('template')
                                     ->cannotBeEmpty()
                                 ->end()
-                                ->scalarNode('value_provider')
+                                ->stringNode('value_provider')
                                     ->cannotBeEmpty()
                                 ->end()
                             ->end()
@@ -124,7 +113,7 @@ final class Configuration implements ConfigurationInterface
                     ->end()
                     ->arrayNode('default_columns')
                         ->performNoDeepMerging()
-                        ->scalarPrototype()
+                        ->stringPrototype()
                             ->cannotBeEmpty()
                         ->end()
                     ->end()

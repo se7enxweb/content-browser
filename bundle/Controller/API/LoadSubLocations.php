@@ -8,24 +8,19 @@ use Netgen\ContentBrowser\Backend\BackendInterface;
 use Netgen\ContentBrowser\Item\LocationInterface;
 use Netgen\ContentBrowser\Item\Serializer\ItemSerializerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
-use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\JsonResponse;
 
 final class LoadSubLocations extends AbstractController
 {
-    private BackendInterface $backend;
-
-    private ItemSerializerInterface $itemSerializer;
-
-    public function __construct(BackendInterface $backend, ItemSerializerInterface $itemSerializer)
-    {
-        $this->backend = $backend;
-        $this->itemSerializer = $itemSerializer;
-    }
+    public function __construct(
+        private BackendInterface $backend,
+        private ItemSerializerInterface $itemSerializer,
+    ) {}
 
     /**
      * Returns all locations below specified location.
      */
-    public function __invoke(LocationInterface $location): Response
+    public function __invoke(LocationInterface $location): JsonResponse
     {
         $this->denyAccessUnlessGranted('IS_AUTHENTICATED_REMEMBERED');
 

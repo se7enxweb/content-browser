@@ -11,12 +11,11 @@ services:
         class: Symfony\Bundle\FrameworkBundle\Controller\AbstractController
         abstract: true
         calls:
-            - [setContainer, ["@service_container"]]
+            - setContainer: ["@Psr\\Container\\ContainerInterface"]
 
     netgen_content_browser.controller.api.load_config:
         class: Netgen\Bundle\ContentBrowserBundle\Controller\API\LoadConfig
         parent: netgen_content_browser.controller.base
-        public: true
         arguments:
             - "@netgen_content_browser.backend"
             - "@netgen_content_browser.config"
@@ -24,21 +23,21 @@ services:
             - "@translator"
         tags:
             - { name: container.service_subscriber }
+            - { name: controller.service_arguments }
 
     netgen_content_browser.controller.api.load_sub_locations:
         class: Netgen\Bundle\ContentBrowserBundle\Controller\API\LoadSubLocations
         parent: netgen_content_browser.controller.base
-        public: true
         arguments:
             - "@netgen_content_browser.backend"
             - "@netgen_content_browser.item_serializer"
         tags:
             - { name: container.service_subscriber }
+            - { name: controller.service_arguments }
 
     netgen_content_browser.controller.api.load_sub_items:
         class: Netgen\Bundle\ContentBrowserBundle\Controller\API\LoadSubItems
         parent: netgen_content_browser.controller.base
-        public: true
         arguments:
             - "@netgen_content_browser.backend"
             - "@netgen_content_browser.item_serializer"
@@ -46,11 +45,11 @@ services:
             - "%netgen_content_browser.browser.default_limit%"
         tags:
             - { name: container.service_subscriber }
+            - { name: controller.service_arguments }
 
     netgen_content_browser.controller.api.search_items:
         class: Netgen\Bundle\ContentBrowserBundle\Controller\API\SearchItems
         parent: netgen_content_browser.controller.base
-        public: true
         arguments:
             - "@netgen_content_browser.backend"
             - "@netgen_content_browser.item_serializer"
@@ -58,26 +57,17 @@ services:
             - "%netgen_content_browser.browser.default_limit%"
         tags:
             - { name: container.service_subscriber }
+            - { name: controller.service_arguments }
 
     netgen_content_browser.controller.api.render_item:
         class: Netgen\Bundle\ContentBrowserBundle\Controller\API\RenderItem
         parent: netgen_content_browser.controller.base
-        public: true
         arguments:
             - "@netgen_content_browser.config"
             - "@netgen_content_browser.item_renderer"
         tags:
             - { name: container.service_subscriber }
-
-    netgen_content_browser.controller.api.load_items_by_value:
-        class: Netgen\Bundle\ContentBrowserBundle\Controller\API\LoadItemsByValue
-        parent: netgen_content_browser.controller.base
-        public: true
-        arguments:
-            - "@netgen_content_browser.backend"
-            - "@netgen_content_browser.item_serializer"
-        tags:
-            - { name: container.service_subscriber }
+            - { name: controller.service_arguments }
 
     # Event listeners
 
@@ -90,6 +80,7 @@ services:
         class: Netgen\Bundle\ContentBrowserBundle\EventListener\SetConfigListener
         arguments:
             - "@service_container"
+            - "@netgen_content_browser.registry.config"
             - "@event_dispatcher"
         tags:
             - { name: kernel.event_subscriber }
@@ -102,13 +93,13 @@ services:
         tags:
             - { name: kernel.event_subscriber }
 
-    netgen_content_browser.event_listener.exception_conversion:
-        class: Netgen\Bundle\ContentBrowserBundle\EventListener\ExceptionConversionListener
+    netgen_content_browser.event_listener.throwable_conversion:
+        class: Netgen\Bundle\ContentBrowserBundle\EventListener\ThrowableConversionListener
         tags:
             - { name: kernel.event_subscriber }
 
-    netgen_content_browser.event_listener.exception_serializer:
-        class: Netgen\Bundle\ContentBrowserBundle\EventListener\ExceptionSerializerListener
+    netgen_content_browser.event_listener.throwable_serializer:
+        class: Netgen\Bundle\ContentBrowserBundle\EventListener\ThrowableSerializerListener
         arguments:
             - "%kernel.debug%"
             - "@?logger"
@@ -121,12 +112,12 @@ services:
     netgen_content_browser.registry.backend:
         class: Netgen\ContentBrowser\Registry\BackendRegistry
         arguments:
-            - []
+            - !abstract "Set in ItemTypePass"
 
     netgen_content_browser.registry.config:
         class: Netgen\ContentBrowser\Registry\ConfigRegistry
         arguments:
-            - []
+            - !abstract "Set in ItemTypePass"
 
     # Main services
 
@@ -153,11 +144,19 @@ services:
         arguments:
             - "@netgen_content_browser.item_renderer"
             - "@netgen_content_browser.config"
+            - !tagged_locator { tag: netgen_content_browser.column_value_provider, index_by: identifier }
 
     # Form types
 
     netgen_content_browser.form.type.content_browser:
         class: Netgen\ContentBrowser\Form\Type\ContentBrowserType
+        arguments:
+            - "@netgen_content_browser.registry.backend"
+        tags:
+            - { name: form.type }
+
+    netgen_content_browser.form.type.content_browser_integer:
+        class: Netgen\ContentBrowser\Form\Type\ContentBrowserIntegerType
         arguments:
             - "@netgen_content_browser.registry.backend"
         tags:
@@ -178,21 +177,28 @@ services:
         tags:
             - { name: form.type }
 
-    # Param converters
-
-    netgen_content_browser.param_converter.item:
-        class: Netgen\Bundle\ContentBrowserBundle\ParamConverter\ItemParamConverter
+    netgen_content_browser.form.type.content_browser_multiple_integer:
+        class: Netgen\ContentBrowser\Form\Type\ContentBrowserMultipleIntegerType
         arguments:
             - "@netgen_content_browser.registry.backend"
         tags:
-            - { name: request.param_converter, priority: 0 }
+            - { name: form.type }
 
-    netgen_content_browser.param_converter.location:
-        class: Netgen\Bundle\ContentBrowserBundle\ParamConverter\LocationParamConverter
+    # Value resolvers
+
+    netgen_content_browser.value_resolver.item:
+        class: Netgen\Bundle\ContentBrowserBundle\ValueResolver\ItemValueResolver
         arguments:
             - "@netgen_content_browser.registry.backend"
         tags:
-            - { name: request.param_converter, priority: 0 }
+            - { name: controller.argument_value_resolver }
+
+    netgen_content_browser.value_resolver.location:
+        class: Netgen\Bundle\ContentBrowserBundle\ValueResolver\LocationValueResolver
+        arguments:
+            - "@netgen_content_browser.registry.backend"
+        tags:
+            - { name: controller.argument_value_resolver }
 
     # Column value providers
 

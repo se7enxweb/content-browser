@@ -5,16 +5,15 @@ declare(strict_types=1);
 namespace Netgen\Bundle\ContentBrowserBundle\Tests\EventListener;
 
 use Netgen\Bundle\ContentBrowserBundle\EventListener\SetIsApiRequestListener;
-use Netgen\ContentBrowser\Tests\Utils\BackwardsCompatibility\CreateEventTrait;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
-use Symfony\Component\HttpKernel\KernelEvents;
 
+#[CoversClass(SetIsApiRequestListener::class)]
 final class SetIsApiRequestListenerTest extends TestCase
 {
-    use CreateEventTrait;
-
     private SetIsApiRequestListener $eventListener;
 
     protected function setUp(): void
@@ -22,58 +21,46 @@ final class SetIsApiRequestListenerTest extends TestCase
         $this->eventListener = new SetIsApiRequestListener();
     }
 
-    /**
-     * @covers \Netgen\Bundle\ContentBrowserBundle\EventListener\SetIsApiRequestListener::getSubscribedEvents
-     */
     public function testGetSubscribedEvents(): void
     {
         self::assertSame(
-            [KernelEvents::REQUEST => ['onKernelRequest', 30]],
+            [RequestEvent::class => ['onKernelRequest', 30]],
             $this->eventListener::getSubscribedEvents(),
         );
     }
 
-    /**
-     * @covers \Netgen\Bundle\ContentBrowserBundle\EventListener\SetIsApiRequestListener::onKernelRequest
-     */
     public function testOnKernelRequest(): void
     {
-        $kernelMock = $this->createMock(HttpKernelInterface::class);
+        $kernelStub = self::createStub(HttpKernelInterface::class);
         $request = Request::create('/');
         $request->attributes->set('_route', 'ngcb_api_config');
 
-        $event = $this->createRequestEvent($kernelMock, $request, HttpKernelInterface::MASTER_REQUEST);
+        $event = new RequestEvent($kernelStub, $request, HttpKernelInterface::MAIN_REQUEST);
         $this->eventListener->onKernelRequest($event);
 
-        self::assertTrue($event->getRequest()->attributes->get(SetIsApiRequestListener::API_FLAG_NAME));
+        self::assertTrue($request->attributes->getBoolean(SetIsApiRequestListener::API_FLAG_NAME));
     }
 
-    /**
-     * @covers \Netgen\Bundle\ContentBrowserBundle\EventListener\SetIsApiRequestListener::onKernelRequest
-     */
     public function testOnKernelRequestWithInvalidRoute(): void
     {
-        $kernelMock = $this->createMock(HttpKernelInterface::class);
+        $kernelStub = self::createStub(HttpKernelInterface::class);
         $request = Request::create('/');
         $request->attributes->set('_route', 'some_route');
 
-        $event = $this->createRequestEvent($kernelMock, $request, HttpKernelInterface::MASTER_REQUEST);
+        $event = new RequestEvent($kernelStub, $request, HttpKernelInterface::MAIN_REQUEST);
         $this->eventListener->onKernelRequest($event);
 
-        self::assertFalse($event->getRequest()->attributes->has(SetIsApiRequestListener::API_FLAG_NAME));
+        self::assertFalse($request->attributes->has(SetIsApiRequestListener::API_FLAG_NAME));
     }
 
-    /**
-     * @covers \Netgen\Bundle\ContentBrowserBundle\EventListener\SetIsApiRequestListener::onKernelRequest
-     */
     public function testOnKernelRequestInSubRequest(): void
     {
-        $kernelMock = $this->createMock(HttpKernelInterface::class);
+        $kernelStub = self::createStub(HttpKernelInterface::class);
         $request = Request::create('/');
 
-        $event = $this->createRequestEvent($kernelMock, $request, HttpKernelInterface::SUB_REQUEST);
+        $event = new RequestEvent($kernelStub, $request, HttpKernelInterface::SUB_REQUEST);
         $this->eventListener->onKernelRequest($event);
 
-        self::assertFalse($event->getRequest()->attributes->has(SetIsApiRequestListener::API_FLAG_NAME));
+        self::assertFalse($request->attributes->has(SetIsApiRequestListener::API_FLAG_NAME));
     }
 }

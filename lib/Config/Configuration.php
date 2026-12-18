@@ -6,39 +6,24 @@ namespace Netgen\ContentBrowser\Config;
 
 use Netgen\ContentBrowser\Exceptions\InvalidArgumentException;
 
+use function array_key_exists;
 use function sprintf;
 
 final class Configuration
 {
-    private string $itemType;
-
-    private string $itemName;
-
     /**
      * @var array<string, mixed>
      */
-    private array $config;
-
-    /**
-     * @var array<string, mixed>
-     */
-    private array $parameters;
+    private array $parameters = [];
 
     /**
      * @param array<string, mixed> $config
-     * @param array<string, mixed> $parameters
      */
     public function __construct(
-        string $itemType,
-        string $itemName,
-        array $config,
-        array $parameters = []
-    ) {
-        $this->itemType = $itemType;
-        $this->itemName = $itemName;
-        $this->config = $config;
-        $this->parameters = $parameters;
-    }
+        private string $itemType,
+        private string $itemName,
+        private array $config,
+    ) {}
 
     public function getItemType(): string
     {
@@ -96,10 +81,7 @@ final class Configuration
         return $this->config['default_columns'] ?? [];
     }
 
-    /**
-     * @param mixed $value
-     */
-    public function setParameter(string $name, $value): void
+    public function setParameter(string $name, mixed $value): void
     {
         $this->parameters[$name] = $value;
     }
@@ -109,18 +91,15 @@ final class Configuration
      */
     public function addParameters(array $parameters): void
     {
-        $this->parameters = $parameters + $this->parameters;
+        $this->parameters = [...$this->parameters, ...$parameters];
     }
 
     public function hasParameter(string $name): bool
     {
-        return isset($this->parameters[$name]);
+        return array_key_exists($name, $this->parameters);
     }
 
-    /**
-     * @return mixed
-     */
-    public function getParameter(string $name)
+    public function getParameter(string $name): mixed
     {
         if (!$this->hasParameter($name)) {
             throw new InvalidArgumentException(

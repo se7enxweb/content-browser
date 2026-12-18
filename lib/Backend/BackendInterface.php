@@ -7,10 +7,6 @@ namespace Netgen\ContentBrowser\Backend;
 use Netgen\ContentBrowser\Item\ItemInterface;
 use Netgen\ContentBrowser\Item\LocationInterface;
 
-/**
- * @method \Netgen\ContentBrowser\Backend\SearchResultInterface searchItems(SearchQuery $searchQuery)
- * @method int searchItemsCount(SearchQuery $searchQuery)
- */
 interface BackendInterface
 {
     /**
@@ -23,20 +19,16 @@ interface BackendInterface
     /**
      * Loads a  location by its ID.
      *
-     * @param int|string $id
-     *
      * @throws \Netgen\ContentBrowser\Exceptions\NotFoundException If location does not exist
      */
-    public function loadLocation($id): LocationInterface;
+    public function loadLocation(int|string $id): LocationInterface;
 
     /**
      * Loads the item by its value.
      *
-     * @param int|string $value
-     *
      * @throws \Netgen\ContentBrowser\Exceptions\NotFoundException If item does not exist
      */
-    public function loadItem($value): ItemInterface;
+    public function loadItem(int|string $value): ItemInterface;
 
     /**
      * Returns the locations below provided location.
@@ -47,6 +39,8 @@ interface BackendInterface
 
     /**
      * Returns the count of locations below provided location.
+     *
+     * @return int<0, max>
      */
     public function getSubLocationsCount(LocationInterface $location): int;
 
@@ -59,36 +53,20 @@ interface BackendInterface
 
     /**
      * Returns the location items count.
+     *
+     * @return int<0, max>
      */
     public function getSubItemsCount(LocationInterface $location): int;
 
-    /**
+    /*
      * Searches for items.
-     *
-     * @deprecated in favor BackendInterface::searchItems. Will be removed in 2.0.
-     *
-     * @return iterable<\Netgen\ContentBrowser\Item\ItemInterface>
      */
-    public function search(string $searchText, int $offset = 0, int $limit = 25): iterable;
+    public function searchItems(SearchQuery $searchQuery): SearchResultInterface;
 
     /**
      * Returns the count of searched items.
      *
-     * @deprecated in favor BackendInterface::searchItemsCount. Will be removed in 2.0.
+     * @return int<0, max>
      */
-    public function searchCount(string $searchText): int;
-
-    /*
-     * Searches for items.
-     *
-     * Will be added to interface in 2.0.
-     */
-    // public function searchItems(SearchQuery $searchQuery): SearchResultInterface;
-
-    /*
-     * Returns the count of searched items.
-     *
-     * Will be added to interface in 2.0.
-     */
-    // public function searchItemsCount(SearchQuery $searchQuery): int;
+    public function searchItemsCount(SearchQuery $searchQuery): int;
 }

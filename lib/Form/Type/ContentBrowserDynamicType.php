@@ -17,6 +17,7 @@ use Symfony\Component\Form\FormView;
 use Symfony\Component\OptionsResolver\Options;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
+use function array_any;
 use function array_filter;
 use function array_flip;
 use function array_map;
@@ -24,69 +25,65 @@ use function count;
 use function in_array;
 use function is_array;
 use function is_scalar;
-use function trim;
+use function mb_trim;
 
 final class ContentBrowserDynamicType extends AbstractType
 {
-    private BackendRegistry $backendRegistry;
-
-    private ConfigRegistry $configRegistry;
-
     public function __construct(
-        BackendRegistry $backendRegistry,
-        ConfigRegistry $configRegistry
-    ) {
-        $this->backendRegistry = $backendRegistry;
-        $this->configRegistry = $configRegistry;
-    }
+        private BackendRegistry $backendRegistry,
+        private ConfigRegistry $configRegistry,
+    ) {}
 
     public function configureOptions(OptionsResolver $resolver): void
     {
-        $resolver->setRequired(['item_types', 'start_location', 'custom_params']);
+        $resolver
+            ->define('item_types')
+            ->required()
+            ->default([])
+            ->allowedTypes('string[]')
+            ->normalize(
+                function (Options $options, array $itemTypes): array {
+                    $validItemTypes = [];
 
-        $resolver->setAllowedTypes('start_location', ['int', 'string', 'null']);
-        $resolver->setAllowedTypes('custom_params', 'array');
-        $resolver->setAllowedTypes('item_types', 'string[]');
-
-        $resolver->setAllowedValues(
-            'custom_params',
-            static function (array $customParams): bool {
-                foreach ($customParams as $customParam) {
-                    if (!is_scalar($customParam) && !is_array($customParam)) {
-                        return false;
-                    }
-
-                    if (is_array($customParam)) {
-                        foreach ($customParam as $innerCustomParam) {
-                            if (!is_scalar($innerCustomParam)) {
-                                return false;
-                            }
+                    foreach ($itemTypes as $itemType) {
+                        if ($this->backendRegistry->hasBackend($itemType)) {
+                            $validItemTypes[] = $itemType;
                         }
                     }
-                }
 
-                return true;
-            },
-        );
+                    return $validItemTypes;
+                },
+            );
 
-        $resolver->setDefault('item_types', []);
-        $resolver->setDefault('start_location', null);
-        $resolver->setDefault('custom_params', []);
+        $resolver
+            ->define('start_location')
+            ->required()
+            ->default(null)
+            ->allowedTypes('int', 'string', 'null');
 
-        $resolver->setNormalizer(
-            'item_types',
-            function (Options $options, array $itemTypes): array {
-                $validItemTypes = [];
+        $resolver
+            ->define('custom_params')
+            ->required()
+            ->default([])
+            ->allowedTypes('array')
+            ->allowedValues(
+                static function (array $customParams): bool {
+                    foreach ($customParams as $customParam) {
+                        if (!is_scalar($customParam) && !is_array($customParam)) {
+                            return false;
+                        }
 
-                foreach ($itemTypes as $itemType) {
-                    if ($this->backendRegistry->hasBackend($itemType)) {
-                        $validItemTypes[] = $itemType;
+                        if (
+                            is_array($customParam) &&
+                            array_any($customParam, static fn (mixed $innerCustomParam): bool => !is_scalar($innerCustomParam))
+                        ) {
+                            return false;
+                        }
                     }
-                }
 
-                return $validItemTypes;
-            },
-        );
+                    return true;
+                },
+            )->info('It must be an array of scalar values or arrays of scalar values.');
     }
 
     public function buildForm(FormBuilderInterface $builder, array $options): void
@@ -106,14 +103,14 @@ final class ContentBrowserDynamicType extends AbstractType
     public function buildView(FormView $view, FormInterface $form, array $options): void
     {
         $item = null;
-        $itemValue = trim($form->get('item_value')->getData() ?? '');
-        $itemType = trim($form->get('item_type')->getData() ?? '');
+        $itemValue = mb_trim($form->get('item_value')->getData() ?? '');
+        $itemType = mb_trim($form->get('item_type')->getData() ?? '');
 
         if ($itemValue !== '' && $itemType !== '') {
             try {
                 $backend = $this->backendRegistry->getBackend($itemType);
                 $item = $backend->loadItem($itemValue);
-            } catch (NotFoundException $e) {
+            } catch (NotFoundException) {
                 // Do nothing
             }
         }

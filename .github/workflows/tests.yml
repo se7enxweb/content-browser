@@ -9,40 +9,28 @@ on:
 
 jobs:
   tests:
-    name: ${{ matrix.php }} / ${{ matrix.symfony }} / ${{ matrix.phpunit }}
+    name: ${{ matrix.php }} / ${{ matrix.symfony }} / ${{ matrix.script }}${{ matrix.deps == 'lowest' && ' / lowest' || '' }}
     runs-on: ubuntu-latest
 
     strategy:
       fail-fast: false
       matrix:
-        php: ['7.4', '8.1']
-        symfony: ['~5.4.0', '~6.4.0']
-        phpunit: ['phpunit.xml', 'phpunit-api.xml']
-        deps: ['normal']
+        php: ['8.4', '8.5']
+        symfony: ['~7.4.0', '~8.1.0']
+        script: ['test', 'test-api']
+        deps: ['highest']
         include:
-          - php: '7.4'
-            symfony: '~3.4.0'
-            phpunit: 'phpunit.xml'
-          - php: '7.4'
-            symfony: '~3.4.0'
-            phpunit: 'phpunit-api-legacy.xml'
-
-          - php: '7.4'
-            symfony: '~3.4.0'
-            phpunit: 'phpunit.xml'
-            deps: 'low'
-          - php: '7.4'
-            symfony: '~3.4.0'
-            phpunit: 'phpunit-api-legacy.xml'
-            deps: 'low'
-        exclude:
-          - php: '8.1'
-            symfony: '~3.4.0'
-          - php: '7.4'
-            symfony: '~6.4.0'
+          - php: '8.4'
+            symfony: '~7.4.0'
+            script: 'test'
+            deps: 'lowest'
+          - php: '8.4'
+            symfony: '~7.4.0'
+            script: 'test-api'
+            deps: 'lowest'
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v6
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
@@ -58,12 +46,10 @@ jobs:
 
       - run: composer config extra.symfony.require ${{ matrix.symfony }}
 
-      -
-        run: composer update --prefer-dist
-        if: ${{ matrix.deps != 'low' }}
+      - uses: ramsey/composer-install@v3
+        with:
+          dependency-versions: ${{ matrix.deps }}
+          composer-options: '--prefer-dist'
+          ignore-cache: 'yes'
 
-      -
-        run: composer update --prefer-dist --prefer-lowest --prefer-stable
-        if: ${{ matrix.deps == 'low' }}
-
-      - run: vendor/bin/phpunit -c ${{ matrix.phpunit }} --colors=always
+      - run: composer ${{ matrix.script }}

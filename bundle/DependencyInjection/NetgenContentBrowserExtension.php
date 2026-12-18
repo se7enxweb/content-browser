@@ -12,22 +12,16 @@ use Symfony\Component\Config\FileLocator;
 use Symfony\Component\Config\Resource\FileResource;
 use Symfony\Component\DependencyInjection\ChildDefinition;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Extension\Extension;
 use Symfony\Component\DependencyInjection\Extension\PrependExtensionInterface;
 use Symfony\Component\DependencyInjection\Loader\YamlFileLoader;
-use Symfony\Component\HttpKernel\DependencyInjection\Extension;
 use Symfony\Component\Yaml\Yaml;
 
 use function file_get_contents;
-use function method_exists;
 use function sprintf;
-
-use const PHP_VERSION_ID;
 
 final class NetgenContentBrowserExtension extends Extension implements PrependExtensionInterface
 {
-    /**
-     * @param mixed[] $configs
-     */
     public function load(array $configs, ContainerBuilder $container): void
     {
         $configuration = $this->getConfiguration($configs, $container);
@@ -47,10 +41,7 @@ final class NetgenContentBrowserExtension extends Extension implements PrependEx
         $loader->load('autowiring.yaml');
 
         $this->registerAutoConfiguration($container);
-
-        if (PHP_VERSION_ID >= 80000 && method_exists($container, 'registerAttributeForAutoconfiguration')) {
-            $this->registerAttributeAutoConfiguration($container);
-        }
+        $this->registerAttributeAutoConfiguration($container);
     }
 
     public function prepend(ContainerBuilder $container): void
@@ -62,7 +53,16 @@ final class NetgenContentBrowserExtension extends Extension implements PrependEx
 
         $loader->load('default_settings.yaml');
 
-        $this->doPrepend($container, 'framework/twig.yaml', 'twig');
+        $prependConfigs = [
+            'twig.yaml' => 'twig',
+        ];
+
+        foreach ($prependConfigs as $configFile => $prependConfig) {
+            $configFile = __DIR__ . '/../Resources/config/' . $configFile;
+            $config = Yaml::parse((string) file_get_contents($configFile));
+            $container->prependExtensionConfig($prependConfig, $config);
+            $container->addResource(new FileResource($configFile));
+        }
     }
 
     /**
@@ -71,17 +71,6 @@ final class NetgenContentBrowserExtension extends Extension implements PrependEx
     public function getConfiguration(array $config, ContainerBuilder $container): ConfigurationInterface
     {
         return new Configuration($this);
-    }
-
-    /**
-     * Allow an extension to prepend the extension configurations.
-     */
-    private function doPrepend(ContainerBuilder $container, string $fileName, string $configName): void
-    {
-        $configFile = __DIR__ . '/../Resources/config/' . $fileName;
-        $config = Yaml::parse((string) file_get_contents($configFile));
-        $container->prependExtensionConfig($configName, $config);
-        $container->addResource(new FileResource($configFile));
     }
 
     private function registerAutoConfiguration(ContainerBuilder $container): void

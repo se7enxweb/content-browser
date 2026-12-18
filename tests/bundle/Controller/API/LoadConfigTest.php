@@ -4,19 +4,17 @@ declare(strict_types=1);
 
 namespace Netgen\Bundle\ContentBrowserBundle\Tests\Controller\API;
 
+use Netgen\Bundle\ContentBrowserBundle\Controller\API\LoadConfig;
 use Netgen\Bundle\ContentBrowserBundle\Tests\Controller\API\Stubs\Location;
+use PHPUnit\Framework\Attributes\CoversClass;
 use Symfony\Component\HttpFoundation\Response;
 
-final class LoadConfigTest extends JsonApiTestCase
+#[CoversClass(LoadConfig::class)]
+final class LoadConfigTest extends ApiTestCase
 {
-    /**
-     * @covers \Netgen\Bundle\ContentBrowserBundle\Controller\API\LoadConfig::__construct
-     * @covers \Netgen\Bundle\ContentBrowserBundle\Controller\API\LoadConfig::__invoke
-     * @covers \Netgen\Bundle\ContentBrowserBundle\Controller\API\LoadConfig::getAvailableColumns
-     */
     public function testLoadConfig(): void
     {
-        $this->backendMock
+        $this->backendStub
             ->method('getSections')
             ->willReturn(
                 [
@@ -25,12 +23,10 @@ final class LoadConfigTest extends JsonApiTestCase
                 ],
             );
 
-        $this->client->request('GET', '/cb/api/test/config');
-
-        $this->assertResponse(
-            $this->client->getResponse(),
-            'config/result',
-            Response::HTTP_OK,
-        );
+        $this->browser()
+            ->get('/cb/api/test/config')
+            ->assertJson()
+            ->assertStatus(Response::HTTP_OK)
+            ->assertJsonIs('config/result');
     }
 }

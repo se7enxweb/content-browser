@@ -8,30 +8,19 @@ use Netgen\ContentBrowser\Item\ItemInterface;
 
 final class Item implements ItemInterface
 {
-    private int $value;
-
-    public function __construct(int $value)
-    {
-        $this->value = $value;
+    public string $name {
+        get => 'This is a name (' . $this->value . ')';
     }
 
-    public function getValue(): int
-    {
-        return $this->value;
+    public true $isVisible {
+        get => true;
     }
 
-    public function getName(): string
-    {
-        return 'This is a name (' . $this->value . ')';
+    public true $isSelectable {
+        get => true;
     }
 
-    public function isVisible(): bool
-    {
-        return true;
-    }
-
-    public function isSelectable(): bool
-    {
-        return true;
-    }
+    public function __construct(
+        public private(set) int $value,
+    ) {}
 }
