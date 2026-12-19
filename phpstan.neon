@@ -19,8 +19,9 @@ parameters:
             path: bundle/EventListener/SetConfigListener.php
 
         -
-            message: '#Unable to resolve the template type TEvent#'
+            message: '#Unable to resolve the template type T(Event)? in call to method#'
             path: bundle/EventListener/SetConfigListener.php
+            reportUnmatched: false
 
         -
             message: '#Call to an undefined method Netgen\\ContentBrowser\\Utils\\BackwardsCompatibility\\TreeBuilder::root\(\).#'
@@ -44,4 +45,6 @@ parameters:
 
         # Content Browser specifics
 
-        - "#Call to function method_exists\\(\\) with Netgen\\\\ContentBrowser\\\\Backend\\\\BackendInterface and 'searchItems(Count)?' will always evaluate to true.#"
+        -
+            message: "#Call to function method_exists\\(\\) with Netgen\\\\ContentBrowser\\\\Backend\\\\BackendInterface and 'searchItems(Count)?' will always evaluate to true.#"
+            reportUnmatched: false
